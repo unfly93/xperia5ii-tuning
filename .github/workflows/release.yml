@@ -38,7 +38,7 @@ jobs:
 
     steps:
       - name: Checkout repository with KernelPatch submodule
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           submodules: recursive
           fetch-depth: 0
@@ -83,7 +83,7 @@ jobs:
           cat SHA256SUMS.txt
 
       - name: Upload CI build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: xperia5ii-tuning-release
           path: release/*
@@ -106,17 +106,23 @@ jobs:
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.rel.outputs.tag }}
-          name: "xperia5ii-tuning ${{ steps.rel.outputs.tag }}"
-          body: ${{ inputs.release_notes }}
-          generate_release_notes: true
-          fail_on_unmatched_files: true
-          files: |
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.rel.outputs.tag }}
+          NOTES: ${{ inputs.release_notes }}
+        run: |
+          ASSETS=(
             release/dtbo_a_4480.img
             release/xperia_ii_batt_guard_*.kpm
             release/xperia5ii_batt_guard_loader_*.zip
             release/xperia5ii_lcd_gc_g135_bind.zip
             release/xperia5ii_lcd_gc_scurve_bind.zip
             release/SHA256SUMS.txt
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" --clobber "${ASSETS[@]}"
+          elif [[ -n "$NOTES" ]]; then
+            gh release create "$TAG" --title "xperia5ii-tuning $TAG" --notes "$NOTES" "${ASSETS[@]}"
+          else
+            gh release create "$TAG" --title "xperia5ii-tuning $TAG" --generate-notes "${ASSETS[@]}"
+          fi
