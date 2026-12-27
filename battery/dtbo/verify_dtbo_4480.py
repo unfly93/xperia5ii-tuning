@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Independent verification of release/dtbo_a_4480.img against safety redlines and stock header."""
+"""Independent verification of release/dtbo_a_4480.img against safety redlines and PDX206 header layout."""
 
 import argparse
 import hashlib
+import os
 import struct
 import subprocess
 from pathlib import Path
@@ -13,12 +14,24 @@ DEFAULT_ORIG_IMG = REPO_ROOT / ".local_backup" / "stock_img" / "dtbo_a_backup.im
 DEFAULT_NEW_IMG = REPO_ROOT / "release" / "dtbo_a_4480.img"
 VERIFY_DTB = BASE / "verify_extracted.dtb"
 
+EXPECTED_TABLE_META = (32, 32, 1, 32, 4096, 0)
+EXPECTED_ENTRY_META = (64, 0, 0, 0, 0, 0, 0)
 
-def to_wsl_path(p: Path) -> str:
+
+def to_tool_path(p: Path) -> str:
     resolved = p.resolve()
-    drive = resolved.drive.rstrip(":").lower()
-    rest = resolved.as_posix().split(":", 1)[1]
-    return f"/mnt/{drive}{rest}"
+    if os.name == "nt":
+        drive = resolved.drive.rstrip(":").lower()
+        rest = resolved.as_posix().split(":", 1)[1]
+        return f"/mnt/{drive}{rest}"
+    return str(resolved)
+
+
+def run_fdtget(type_flag: str, dtb_path: Path, node: str, prop: str) -> str:
+    cmd = ["fdtget", "-t", type_flag, to_tool_path(dtb_path), node, prop]
+    if os.name == "nt":
+        cmd = ["wsl", *cmd]
+    return subprocess.check_output(cmd, text=True).strip()
 
 
 def read_header(path: Path):
@@ -33,15 +46,20 @@ def main():
     parser.add_argument("--img", type=Path, default=DEFAULT_NEW_IMG)
     args = parser.parse_args()
 
-    orig_table, orig_entry = read_header(args.orig)
     new_table, new_entry = read_header(args.img)
     new_data = args.img.read_bytes()
     sha256 = hashlib.sha256(new_data).hexdigest()
 
-    assert new_table[0] == orig_table[0] == 0xD7B7AB1E, "DTBO magic mismatch"
+    assert new_table[0] == 0xD7B7AB1E, "DTBO magic mismatch"
     assert new_table[1] == len(new_data), f"total_size {new_table[1]} != file size {len(new_data)}"
-    assert new_table[2:] == orig_table[2:], f"Header metadata mismatch: {new_table[2:]} vs {orig_table[2:]}"
-    assert new_entry[1:] == orig_entry[1:], f"Entry metadata mismatch: {new_entry[1:]} vs {orig_entry[1:]}"
+    assert new_table[2:] == EXPECTED_TABLE_META, f"Header metadata mismatch: {new_table[2:]}"
+    assert new_entry[1:] == EXPECTED_ENTRY_META, f"Entry metadata mismatch: {new_entry[1:]}"
+
+    if args.orig and args.orig.exists():
+        orig_table, orig_entry = read_header(args.orig)
+        assert new_table[2:] == orig_table[2:]
+        assert new_entry[1:] == orig_entry[1:]
+
     dt_size, dt_offset = new_entry[0], new_entry[1]
     assert dt_offset + dt_size == len(new_data)
 
@@ -50,7 +68,6 @@ def main():
 
     VERIFY_DTB.write_bytes(dtb)
     try:
-        wsl_dtb = to_wsl_path(VERIFY_DTB)
         checks = [
             ("/fragment@2/__overlay__/qcom,pm8150b@2/qcom,qpnp-smb5", "qcom,fv-max-uv", 4480000),
             ("/fragment@2/__overlay__/qcom,pm8150b@2/qpnp,fg", "qcom,fg-empty-voltage", 3000),
@@ -65,17 +82,20 @@ def main():
         print(f"  File size : {len(new_data)} bytes")
         print(f"  SHA-256   : {sha256}")
         for node, prop, expected in checks:
-            out = subprocess.check_output(["wsl", "fdtget", "-t", "u", wsl_dtb, node, prop], text=True).strip()
-            val = int(out)
+            val = int(run_fdtget("u", VERIFY_DTB, node, prop))
             assert val == expected, f"{node}:{prop} = {val}, expected {expected}"
             print(f"  [OK] {prop} = {val}")
 
-        out_term = subprocess.check_output(
-            ["wsl", "fdtget", "-t", "i", wsl_dtb, "/fragment@2/__overlay__/qcom,pm8150b@2/qcom,qpnp-smb5", "qcom,chg-term-current-ma"],
-            text=True,
-        ).strip()
-        assert int(out_term) == -246
-        print(f"  [OK] qcom,chg-term-current-ma = {out_term}")
+        term_val = int(
+            run_fdtget(
+                "i",
+                VERIFY_DTB,
+                "/fragment@2/__overlay__/qcom,pm8150b@2/qcom,qpnp-smb5",
+                "qcom,chg-term-current-ma",
+            )
+        )
+        assert term_val == -246
+        print(f"  [OK] qcom,chg-term-current-ma = {term_val}")
 
         al_nodes = [
             ("al0", "qcom,pdx206_tdk_4400mv", 4480),
@@ -87,8 +107,7 @@ def main():
         ]
         for al, sub, max_fv in al_nodes:
             node = f"/fragment@127/__overlay__/somc,battery-data-{al}/{sub}"
-            out_step = subprocess.check_output(["wsl", "fdtget", "-t", "i", wsl_dtb, node, "somc,step-cfg"], text=True).strip()
-            vals = [int(x) for x in out_step.split()]
+            vals = [int(x) for x in run_fdtget("i", VERIFY_DTB, node, "somc,step-cfg").split()]
             assert len(vals) % 7 == 0
             max_v_hi = max(vals[i + 3] for i in range(0, len(vals), 7))
             max_fcc = max(vals[i + 4] for i in range(0, len(vals), 7))

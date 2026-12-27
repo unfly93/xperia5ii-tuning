@@ -6,7 +6,7 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-XML_PATH = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / ".local_backup" / "stock_img" / "qdcm_calib_data_1.xml"
+XML_PATH = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent / "base" / "qdcm_calib_data_1.xml"
 
 tree = ET.parse(XML_PATH)
 root = tree.getroot()

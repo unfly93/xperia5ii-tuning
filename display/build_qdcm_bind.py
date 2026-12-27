@@ -17,7 +17,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 REPO_ROOT = BASE.parent
-DEFAULT_INPUT_XML = REPO_ROOT / ".local_backup" / "stock_img" / "qdcm_calib_data_1.xml"
+DEFAULT_INPUT_XML = BASE / "base" / "qdcm_calib_data_1.xml"
 DEFAULT_OUT_DIR = REPO_ROOT / "release"
 POST_FS = BASE / "post-fs-data.sh"
 UNINSTALL = BASE / "uninstall.sh"

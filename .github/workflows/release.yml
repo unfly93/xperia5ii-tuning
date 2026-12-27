@@ -1,0 +1,122 @@
+name: Build & Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish a GitHub Release"
+        type: boolean
+        required: false
+        default: false
+      tag_name:
+        description: "Release tag (e.g. v1.1.0; required when publish_release is true)"
+        type: string
+        required: false
+        default: ""
+      release_notes:
+        description: "Optional custom release notes (Markdown)"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Shanghai
+
+    steps:
+      - name: Checkout repository with KernelPatch submodule
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Install build & verification toolchain
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu device-tree-compiler file
+
+      - name: Build & audit KPM (xperia_ii_batt_guard)
+        run: |
+          bash battery/kpm_batt_guard/build.sh
+          make -C battery/kpm_batt_guard clean
+
+      - name: Run shell unit tests & syntax checks
+        run: |
+          sh battery/kpm_batt_guard/test_scripts.sh
+
+      - name: Pack zero-bootloop Battery Guard APM loader
+        run: |
+          python3 battery/kpm_batt_guard/pack_loader_apm.py
+
+      - name: Build & verify 4.48V / 5000mAh DTBO image
+        run: |
+          python3 battery/dtbo/build_dtbo_4480.py
+          python3 battery/dtbo/verify_dtbo_4480.py
+
+      - name: Build & verify standalone LCD GC APM modules
+        run: |
+          python3 display/build_qdcm_bind.py
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd release
+          sha256sum \
+            dtbo_a_4480.img \
+            xperia_ii_batt_guard_*.kpm \
+            xperia5ii_batt_guard_loader_*.zip \
+            xperia5ii_lcd_gc_g135_bind.zip \
+            xperia5ii_lcd_gc_scurve_bind.zip \
+            > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload CI build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: xperia5ii-tuning-release
+          path: release/*
+          if-no-files-found: error
+
+      - name: Resolve release tag
+        id: rel
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="${{ inputs.tag_name }}"
+          fi
+          if [[ -z "$TAG" ]]; then
+            echo "ERROR: tag_name is required when publish_release=true" >&2
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.rel.outputs.tag }}
+          name: "xperia5ii-tuning ${{ steps.rel.outputs.tag }}"
+          body: ${{ inputs.release_notes }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            release/dtbo_a_4480.img
+            release/xperia_ii_batt_guard_*.kpm
+            release/xperia5ii_batt_guard_loader_*.zip
+            release/xperia5ii_lcd_gc_g135_bind.zip
+            release/xperia5ii_lcd_gc_scurve_bind.zip
+            release/SHA256SUMS.txt

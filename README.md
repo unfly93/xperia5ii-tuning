@@ -10,6 +10,7 @@ Sony Xperia 5 II (`XQ-AS72` / `pdx206`, SM8250, stock firmware `58.2.A.10.126` /
 
 ```text
 .
+├── .github/workflows/release.yml    # GitHub Actions 自动编译、校验与 Release 发布
 ├── KernelPatch/                     # Git submodule (KPM build headers)
 ├── battery/                         # 电池：内核防覆写 KPM + 零死循环加载器 + 4.48V/5000mAh DTBO
 │   ├── kpm_batt_guard/              # xperia_ii_batt_guard v1.1.0 (Boot-Safe & Decoupled SRAM)
@@ -27,17 +28,13 @@ Sony Xperia 5 II (`XQ-AS72` / `pdx206`, SM8250, stock firmware `58.2.A.10.126` /
 │       ├── build_dtbo_4480.py
 │       └── verify_dtbo_4480.py
 ├── display/                         # 屏幕：国产 LCD 高通 SDM 硬件 GC 暗部校色
+│   ├── base/qdcm_calib_data_1.xml   # 原厂基础校准表（供 CI 源码构建）
 │   ├── build_qdcm_bind.py           # 生成免元模块独立 bind-mount APM 包
 │   ├── inspect_all_features.py
 │   ├── post-fs-data.sh              # SELinux chcon + 0644 + 幂等 mount --bind
 │   ├── uninstall.sh
 │   └── qdcm_v2_validation_report.txt
-└── release/                         # 编译产物（开箱即用成品）
-    ├── dtbo_a_4480.img
-    ├── xperia_ii_batt_guard_1.1.0.kpm
-    ├── xperia5ii_batt_guard_loader_v1.1.0.zip
-    ├── xperia5ii_lcd_gc_g135_bind.zip
-    └── xperia5ii_lcd_gc_scurve_bind.zip
+└── release/                         # 本地编译输出目录（已加入 .gitignore，正式成品请前往 GitHub Releases 下载）
 ```
 
 ---
@@ -79,8 +76,18 @@ sh battery/kpm_batt_guard/test_scripts.sh
 python3 battery/kpm_batt_guard/pack_loader_apm.py
 ```
 
-Build DTBO & LCD APM (requires your stock `dtbo_a_backup.img` and `qdcm_calib_data_1.xml` placed under `.local_backup/stock_img/` or passed via `--orig` / `--input`):
+Build DTBO & LCD APM (outputs to local `release/`):
 ```sh
 python3 battery/dtbo/build_dtbo_4480.py
+python3 battery/dtbo/verify_dtbo_4480.py
 python3 display/build_qdcm_bind.py
+```
+
+## Releases (GitHub Actions)
+
+All prebuilt deliverables (`dtbo_a_4480.img`, `xperia_ii_batt_guard_*.kpm`, `xperia5ii_batt_guard_loader_*.zip`, `xperia5ii_lcd_gc_*_bind.zip`, and `SHA256SUMS.txt`) are built, audited, and published automatically by `.github/workflows/release.yml` when pushing a version tag (`v*`) or triggering `workflow_dispatch`:
+
+```sh
+git tag -a v1.1.0 -m "Release v1.1.0"
+git push origin v1.1.0
 ```
