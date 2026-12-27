@@ -1,6 +1,6 @@
-# Sony Xperia 5 II (XQ-AS72 / pdx206) Battery & Display Tuning
+# xperia5ii-tuning
 
-Targeted customization repository for **Sony Xperia 5 II (`XQ-AS72` / `pdx206`, SM8250, stock firmware `58.2.A.10.126` / Linux `4.19.157-perf+`, APatch `11224` / KernelPatch `0.13.3`)**, focused on 5000mAh aftermarket battery adaptation (4.48V ceiling) and aftermarket LCD hardware Gamma calibration.
+Sony Xperia 5 II (`XQ-AS72` / `pdx206`, SM8250, stock firmware `58.2.A.10.126` / Linux `4.19.157-perf+`, APatch `11224` / KernelPatch `0.13.3`) hardware & kernel tuning kit — 5000mAh / 4.48V battery DTBO + KPM guard + aftermarket LCD hardware Gamma calibration.
 
 > Forked from `lzghzr/APatch_kpm` and stripped down to only the modules and tools used on this device.
 
@@ -69,7 +69,7 @@ Targeted customization repository for **Sony Xperia 5 II (`XQ-AS72` / `pdx206`, 
 
 Clone with submodule:
 ```sh
-git clone --recursive https://github.com/unfly93/APatch_kpm.git
+git clone --recursive https://github.com/unfly93/xperia5ii-tuning.git
 ```
 
 Build KPM & zero-bootloop APM loader (Linux / WSL with `aarch64-linux-gnu-gcc` & Python 3):
