@@ -1,63 +1,25 @@
-# Prerequisites
-*.d
+# Local stock backups, rescue images, and third-party downloads (never commit)
+.local_backup/
 
-# Object files
+# Build intermediates
 *.o
+*.d
 *.ko
 *.obj
 *.elf
-
-# Libraries
-*.lib
-*.a
-*.la
-*.lo
-
-# Binary
-*.bin
-*.elf
-*.kpm
-*.kpm.json
-
-# 模块构建中间目录
-/*/out/
-
-# VSCode
-*.vscode
-
-# macOS
+*.dtb
+*.tmp
+*.bak
+*.log
+__pycache__/
 .DS_Store
 
-# Other
-*.bak
-*_test
-vmlinux.h
-*.vmlinux.c
-
-# 交付产物归档（只记录哈希，不进版本库；见 docs/process/01-identity.md）
-artifacts/
-__pycache__/
-
-# 本地运行文件：提取出的裸 kernel、harness 输出、锁文件、缓存（见 kernel_img/README.md）
-local/
-*.lock
-
-# kernel_img：用户放置的原始 img 与符号表不进版本库，只保留说明、archive 标记与工具
-/kernel_img/*
-!/kernel_img/README.md
-!/kernel_img/offset_harness/
-
-# 报告与本地元数据不进 main 交付树（dev 检查点用 git add -f；见 docs/process/01-identity.md）
-/Auditor/*
-!/Auditor/tools/
-!/Auditor/README.md
-/Developer/*
-!/Developer/tools/
-!/Developer/README.md
-/Tester/*
-!/Tester/tools/
-!/Tester/README.md
-/docs/proposals/*
-/docs/records/*
-/metadata/*
-!/metadata/README.md
+# Only commit curated deliverables inside release/
+*.kpm
+*.img
+*.zip
+*.apk
+!release/
+!release/*.kpm
+!release/*.img
+!release/*.zip

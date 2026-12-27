@@ -1,0 +1,25 @@
+====================================================================================
+Xperia 5 II (pdx206) LCD Hardware GC APM v2 Build & Validation Report
+====================================================================================
+
+[g135_v2] 标准稳健版（纯幂函数 Gamma=1.35 + 加固 post-fs-data.sh）
+  ZIP    : D:\Projects\xperia\out\xperia5ii_lcd_gc_g135_v2.zip (190400 bytes, SHA256=1e57859819c3303f...)
+  XML    : 2219817 bytes (SDR=4 patched, HDR=2 untouched, Other=48 untouched)
+  Curve  : 5%->1.8% | 10%->4.5% | 20%->11.4% | 30%->19.6% | 50%->39.3% | 75%->67.7% | 100%->100.0%
+  Entries: module.prop (289B, 0o644), post-fs-data.sh (3200B, 0o755), uninstall.sh (220B, 0o755), files/qdcm_calib_data_1.xml (2219817B, 0o644)
+
+[scurve_v2] 暗部压黑+中灰保亮版（Shadow S-Curve: 暗部≈1.46 平滑过渡至中亮≈0.98）
+  ZIP    : D:\Projects\xperia\out\xperia5ii_lcd_gc_scurve_v2.zip (190416 bytes, SHA256=92942d4bb1a3b455...)
+  XML    : 2219817 bytes (SDR=4 patched, HDR=2 untouched, Other=48 untouched)
+  Curve  : 5%->1.4% | 10%->4.0% | 20%->11.6% | 30%->21.2% | 50%->43.8% | 75%->73.2% | 100%->100.0%
+  Entries: module.prop (311B, 0o644), post-fs-data.sh (3200B, 0o755), uninstall.sh (220B, 0o755), files/qdcm_calib_data_1.xml (2219817B, 0o644)
+
+[scurve_warm_v2] 暗部S曲线+轻度去蓝偏暖版（S-Curve + R:1.00 / G:0.985 / B:0.95）
+  ZIP    : D:\Projects\xperia\out\xperia5ii_lcd_gc_scurve_warm_v2.zip (193738 bytes, SHA256=2ba8ec7f70439201...)
+  XML    : 2219817 bytes (SDR=4 patched, HDR=2 untouched, Other=48 untouched)
+  Curve  : 5%->R1.4/G1.4/B1.4% | 10%->R4.0/G4.0/B3.8% | 20%->R11.6/G11.4/B11.0% | 30%->R21.2/G20.9/B20.1% | 50%->R43.8/G43.1/B41.5% | 75%->R73.2/G72.0/B69.5% | 100%->R100.0/G98.5/B95.0%
+  Entries: module.prop (312B, 0o644), post-fs-data.sh (3200B, 0o755), uninstall.sh (220B, 0o755), files/qdcm_calib_data_1.xml (2219817B, 0o644)
+
+====================================================================================
+ALL V2 APM MODULES BUILT & VERIFIED SUCCESSFULLY!
+====================================================================================

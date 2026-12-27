@@ -1,0 +1,5 @@
+# Put your APatch SuperKey on a single line and save as ONE of:
+#   1) /data/adb/ap/.batt_guard_key                             (Recommended: survives module updates)
+#   2) /data/adb/modules/xperia5ii_batt_guard_loader/superkey.conf  (Higher priority if non-placeholder)
+# Then restrict permissions: chmod 600 <path>
+REPLACE_WITH_YOUR_APATCH_SUPERKEY

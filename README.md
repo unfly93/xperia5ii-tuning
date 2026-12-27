@@ -1,42 +1,86 @@
-# APatch KPM
+# Sony Xperia 5 II (XQ-AS72 / pdx206) Battery & Display Tuning
+
+Targeted customization repository for **Sony Xperia 5 II (`XQ-AS72` / `pdx206`, SM8250, stock firmware `58.2.A.10.126` / Linux `4.19.157-perf+`, APatch `11224` / KernelPatch `0.13.3`)**, focused on 5000mAh aftermarket battery adaptation (4.48V ceiling) and aftermarket LCD hardware Gamma calibration.
+
+> Forked from `lzghzr/APatch_kpm` and stripped down to only the modules and tools used on this device.
+
+---
+
+## Directory Layout
 
 ```text
-        /\_/\
-      ( •̀ ω •́ ) /  传统编程，很枯燥吧？
-      / >⌨️  /
-
-     ✨ 项目已蒸馏 ✨
-     想要什么，自己写。
+.
+├── KernelPatch/                     # Git submodule (KPM build headers)
+├── battery/                         # 电池：内核防覆写 KPM + 零死循环加载器 + 4.48V/5000mAh DTBO
+│   ├── kpm_batt_guard/              # xperia_ii_batt_guard v1.1.0 (Boot-Safe & Decoupled SRAM)
+│   │   ├── xperia_ii_batt_guard.c
+│   │   ├── Makefile
+│   │   ├── build.sh
+│   │   ├── pack_loader_apm.py
+│   │   ├── test_scripts.sh
+│   │   └── apm_loader/              # service.sh / action.sh / uninstall.sh / module.prop
+│   └── dtbo/                        # 5000mAh / 4.48V DTBO 补丁与校验脚本
+│       ├── dtbo.0.4480.dts
+│       ├── dtbo_4480.diff
+│       ├── unpack_dtbo.py
+│       ├── patch_dts.py
+│       ├── build_dtbo_4480.py
+│       └── verify_dtbo_4480.py
+├── display/                         # 屏幕：国产 LCD 高通 SDM 硬件 GC 暗部校色
+│   ├── build_qdcm_bind.py           # 生成免元模块独立 bind-mount APM 包
+│   ├── inspect_all_features.py
+│   ├── post-fs-data.sh              # SELinux chcon + 0644 + 幂等 mount --bind
+│   ├── uninstall.sh
+│   └── qdcm_v2_validation_report.txt
+└── release/                         # 编译产物（开箱即用成品）
+    ├── dtbo_a_4480.img
+    ├── xperia_ii_batt_guard_1.1.0.kpm
+    ├── xperia5ii_batt_guard_loader_v1.1.0.zip
+    ├── xperia5ii_lcd_gc_g135_bind.zip
+    └── xperia5ii_lcd_gc_scurve_bind.zip
 ```
 
-## **项目许愿池**
+---
 
-以前是「想要什么，自己写」，现在是「想要什么，自己写」。你负责提需求，AI 负责敲键盘，测试机负责看它有没有吹牛。
+## Key Specifications & Safety Redlines
 
-[`zram_zstd`](zram_zstd/README.md) 已经把这套流程跑了一遍：AI 开发、独立审计、实机测试，最后由维护者验收签名。一只负责写，一只负责挑刺，另一只上机验收。
+### 1. Battery (`battery/`)
+- **DTBO (`dtbo_a_4480.img`)**:
+  - Strict **4.48V (`4480000 uV`)** max float voltage (`fv-max-uv` & `al0`~`al5`), step-charging guard ceiling `4520 mV`, max fast-charge current `3500 mA`, `initial-capacity-uah = 5000000`, `al0 nom-batt-capacity-mah = 4860`.
+  - Never uses 4.50V cell settings; never touches or erases MiscTA.
+- **KPM (`xperia_ii_batt_guard_1.1.0.kpm`)**:
+  - Hooks `power_supply_store_property` (scoped strictly to `bms`/`battery` with verified `58.2.A.10.126` struct offsets) to block Sony `charge_service` from overwriting `batt_aging_level > 0` or `charge_full < 3500000 uAh` from legacy MiscTA, while keeping Battery Care, H.S. Power Control, JEITA, and organic capacity learning intact.
+  - Decouples `fg_sram_write` completely from `before_fg_sram_read` (capture-only leaf hook; SRAM reset triggered safely via `ctl0 sram`).
+- **Zero-Bootloop Loader (`xperia5ii_batt_guard_loader_v1.1.0.zip`)**:
+  - Dynamically loads the KPM via `kpatch` after `sys.boot_completed=1`, triggers `ctl0 sram`, and restores `al0` (`4480000 uV` / `4934000 uAh`) without embedding into `boot.img`.
+  - Save your APatch SuperKey (chmod `600`) to `/data/adb/ap/.batt_guard_key` (persists across module updates) or `<moddir>/superkey.conf`.
 
-[`nomount`](nomount/README.md) 则是彻底放飞, 让 AI 自己多 Agent 合作，自动完成。
-> `nomount` 通过 codex 向 ChatGPT 6 Astra 许愿完成，同时也负责项目维护。codex 对于长任务上传量非常恐怖，哪怕只是开着软件不进行对话都在不断上传，所以协调任务分了出去。<br />
-> 计算限额协调工作为 DeepSeek V4.1 Flash，因为工具最开放，多 agent 协调比较容易。但小模型注意力非常差，需要维护者不停纠错，更新了 1017 依然如此，无法独立维护项目。<br />
-> 开发为 ChatGPT 6.1 Sol，防御性编程拉满，即便在内核里拉屎也要把厕所先建起来。有条件的也可以尝试 Claude，看一下能否优雅的在内核里拉屎。<br />
-> 审计和测试为 Gemini 3.8 Flash，两个主要写报告的，说人话很重要。
+### 2. Display (`display/`)
+- Hardware Qualcomm SDM Gamma Correction (`FeatureType="8"`, 1024-entry `uint32` LE LUT) for aftermarket LCD dark-level fogging (0%~30% gray crush).
+- Only enables and calibrates SDR modes (`ModeID 1, 2, 4, 6`); HDR modes (`ModeID 3, 5`) and all other 48 features remain byte-identical.
+- Standalone `post-fs-data.sh` bind-mount (`files/qdcm_calib_data_1.xml`) — **zero `meta-overlayfs` metamodule required**.
+- Two presets in `release/` (same module ID `xperia5ii_lcd_gc`, pick one):
+  - `xperia5ii_lcd_gc_g135_bind.zip` — Gamma `1.35` (recommended baseline)
+  - `xperia5ii_lcd_gc_scurve_bind.zip` — S-Curve (stronger shadow crush, preserved highlights)
 
-## 许愿入口
+---
 
-把设备型号、Android／内核版本、APatch／KernelPatch 版本和想实现的功能告诉 AI，再说清楚怎样才算做成。然后让它按 [项目规则](AGENTS.md) 开工。
+## Build Instructions
 
-愿望越具体，落地越快。至于「帮我写个万能模块」，建议先问问神灯还有没有上下文额度。
+Clone with submodule:
+```sh
+git clone --recursive https://github.com/unfly93/APatch_kpm.git
+```
 
-## 拿来用
+Build KPM & zero-bootloop APM loader (Linux / WSL with `aarch64-linux-gnu-gcc` & Python 3):
+```sh
+bash battery/kpm_batt_guard/build.sh
+sh battery/kpm_batt_guard/test_scripts.sh
+python3 battery/kpm_batt_guard/pack_loader_apm.py
+```
 
-这是个人使用的 APatch / KernelPatch 模块仓库。模块用法见各自目录的 README，现成产物见 [Releases](https://github.com/lzghzr/APatch_kpm/releases)，适配范围以对应说明和验证记录为准。
-
-遇到 BUG，请提供 boot.img 和 APatch 日志；公开前请移除设备序列号、密钥和本机路径。
-
-欢迎带着需求来许愿，也欢迎带着复现日志来提问。详细流程见 [三方交付流程](docs/README.md)。
-
-### 所有模块均为个人使用，未对所有设备进行适配，因使用模块造成的任何损失，本人概不负责
-
-> 20261026 注：经过一周的调教，确定了一件事情，不要让 DeepSeek Flash 接触任何非机械性的操作，目前她还没有能力维护这个体量的项目
-
-> 20261025 注：Github 上已移除各角色报告，因为实在太多了
+Build DTBO & LCD APM (requires your stock `dtbo_a_backup.img` and `qdcm_calib_data_1.xml` placed under `.local_backup/stock_img/` or passed via `--orig` / `--input`):
+```sh
+python3 battery/dtbo/build_dtbo_4480.py
+python3 display/build_qdcm_bind.py
+```

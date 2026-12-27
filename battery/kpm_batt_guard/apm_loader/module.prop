@@ -1,0 +1,6 @@
+id=xperia5ii_batt_guard_loader
+name=Xperia 5 II Battery Guard KPM Loader
+version=v1.1.0
+versionCode=110
+author=custom-pdx206
+description=Zero-bootloop dynamic loader for xperia_ii_batt_guard_1.1.0.kpm after boot_completed via kpatch + ctl0 sram reset. No boot.img embed or metamodule required.
